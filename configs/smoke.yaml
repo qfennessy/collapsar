@@ -1,0 +1,50 @@
+# Tiny end-to-end run for wiring checks. Runs on CPU in a couple of minutes and
+# proves nothing about collapse — it only proves the pipeline is connected.
+#
+#   collapsar prepare --config configs/smoke.yaml
+#   collapsar run     --config configs/smoke.yaml --set name=smoke_replace arm=replace
+
+name: smoke
+arm: replace
+generations: 2
+out_root: runs
+base_dir: runs/_smoke_base
+
+data:
+  dataset: roneneldan/TinyStories
+  seed_size: 400
+  prompt_size: 120
+  heldout_size: 100
+  prompt_tokens: 8
+  min_story_chars: 150
+  seed: 0
+
+sample:
+  n_samples: 120
+  max_new_tokens: 64
+  temperature: 1.0
+  top_p: 1.0
+  top_k: -1
+  backend: hf
+  hf_batch_size: 16
+
+train:
+  base_model: hf-internal-testing/tiny-random-gpt2
+  init: base
+  steps: 10
+  seq_len: 128
+  batch_size: 2
+  grad_accum: 1
+  lr: 5.0e-5
+  warmup_steps: 2
+  dtype: float32
+
+metrics:
+  token_budget: 3000
+  self_bleu_samples: 25
+  self_bleu_refs: 5
+  ppl_max_texts: 40
+  embed_samples: 60
+  projection: pca
+  zipf_rank_lo: 5
+  zipf_rank_hi: 400

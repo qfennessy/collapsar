@@ -1,0 +1,59 @@
+# Real Gemma 3 270M, real TinyStories, laptop-sized budgets.
+#
+# The point of this config is to burn every integration failure BEFORE the rented
+# GPU meter starts: the gated download, the Gemma 3 model class, packing with the
+# real tokenizer, saving and reloading tied embeddings, left-padded sampling, and
+# the perplexity path. Runs on an M-series Mac in minutes.
+#
+#   collapsar prepare --config configs/preflight.yaml
+#   collapsar run     --config configs/preflight.yaml --set name=pf_replace arm=replace
+#
+# It proves the pipeline works on the real model. It proves NOTHING about
+# collapse — the budgets are far too small for that.
+
+name: preflight
+arm: replace
+generations: 2
+out_root: runs
+base_dir: runs/_preflight_base
+
+data:
+  dataset: roneneldan/TinyStories
+  seed_size: 800
+  prompt_size: 100
+  heldout_size: 100
+  prompt_tokens: 12
+  min_story_chars: 200
+  seed: 0
+
+sample:
+  n_samples: 60
+  max_new_tokens: 64
+  temperature: 1.0
+  top_p: 1.0
+  top_k: -1
+  seed: 0
+  backend: hf          # no vLLM on macOS
+  hf_batch_size: 16
+
+train:
+  base_model: google/gemma-3-270m
+  init: base
+  steps: 30
+  seq_len: 512
+  batch_size: 2
+  grad_accum: 1
+  lr: 2.0e-5
+  warmup_steps: 5
+  dtype: float32       # bf16 autocast off-CUDA is a trap; the GPU run uses bfloat16
+  seed: 0
+
+metrics:
+  token_budget: 4000
+  self_bleu_samples: 40
+  self_bleu_refs: 8
+  ppl_max_texts: 50
+  embed_samples: 60
+  projection: pca
+  zipf_rank_lo: 5
+  zipf_rank_hi: 500

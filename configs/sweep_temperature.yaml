@@ -1,0 +1,58 @@
+# Second axis, only if the main run finishes with time to spare.
+#
+# The claim being tested: sampling temperature sets the rate of collapse, because
+# lower temperature truncates the tail directly and the tail is what collapse
+# eats. One replace arm per temperature, everything else identical.
+#
+#   for T in 0.7 0.85 1.0 1.15; do
+#     collapsar run --config configs/sweep_temperature.yaml \
+#       --set name=temp_$T sample.temperature=$T
+#   done
+#   collapsar figures --runs runs/temp_1.0 \
+#     --sweep runs/temp_0.7 runs/temp_0.85 runs/temp_1.0 runs/temp_1.15
+#
+# Fewer generations and a smaller sample budget than the main run, on purpose:
+# four arms of six generations will not fit in the day. The relationship is
+# visible by generation 4.
+
+name: temp_1.0
+arm: replace
+generations: 4
+out_root: runs
+base_dir: runs/_base      # reuse the SAME generation-0 model as the main run
+
+data:
+  dataset: roneneldan/TinyStories
+  seed_size: 40000
+  prompt_size: 5000
+  heldout_size: 2000
+  prompt_tokens: 12
+  seed: 0
+
+sample:
+  n_samples: 2500
+  max_new_tokens: 256
+  temperature: 1.0        # overridden per sweep point
+  top_p: 1.0
+  top_k: -1
+  backend: auto
+
+train:
+  base_model: google/gemma-3-270m
+  init: base
+  steps: 500
+  seq_len: 512
+  batch_size: 8
+  grad_accum: 2
+  lr: 2.0e-5
+  warmup_steps: 50
+  dtype: bfloat16
+  seed: 0
+
+metrics:
+  token_budget: 120000
+  self_bleu_samples: 300
+  self_bleu_refs: 20
+  ppl_max_texts: 800
+  embed_samples: 800
+  projection: pca

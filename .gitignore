@@ -1,0 +1,23 @@
+# runs and artifacts
+runs/*
+!runs/.gitkeep
+figures/
+*.pt
+*.safetensors
+wandb/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# hf caches
+.cache/
+hf_cache/
+
+# os
+.DS_Store

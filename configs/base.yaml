@@ -1,0 +1,78 @@
+# Canonical experiment config.
+#
+# There is deliberately NO separate replace.yaml / accumulate.yaml. The two arms
+# must differ in exactly one field, so they are produced from this one file with
+# an override:
+#
+#   collapsar run --config configs/base.yaml --set name=replace    arm=replace
+#   collapsar run --config configs/base.yaml --set name=accumulate arm=accumulate
+#
+# Two hand-maintained config files would eventually drift in some field nobody
+# noticed, and the whole deliverable is the claim that the arms are identical
+# apart from the data rule.
+
+name: base
+arm: replace
+generations: 6
+out_root: runs
+base_dir: runs/_base
+real_fraction: 0.0
+
+data:
+  dataset: roneneldan/TinyStories
+  seed_size: 40000       # real stories generation 0 trains on
+  prompt_size: 5000      # disjoint stories we take prompt prefixes from
+  heldout_size: 2000     # never touches any training arm, in any generation
+  prompt_tokens: 12
+  min_story_chars: 200
+  seed: 0
+
+sample:
+  n_samples: 5000
+  max_new_tokens: 256
+  # DO NOT lower these for the main run. Temperature below 1.0, or any top-k /
+  # top-p truncation, cuts the tail of the distribution directly. Tail loss is
+  # the collapse mechanism, so a truncated run measures the decoder rather than
+  # recursive training. `collapsar check` fails if these are wrong.
+  temperature: 1.0
+  top_p: 1.0
+  top_k: -1
+  seed: 0
+  backend: auto
+  hf_batch_size: 64
+  gpu_memory_utilization: 0.85
+
+train:
+  base_model: google/gemma-3-270m
+  # Fresh base model each generation: the only thing carrying information across
+  # generations is the DATA. Set to `previous` to chain weights instead, which is
+  # a different (and messier) experiment. See docs/DESIGN.md.
+  init: base
+  # Calibrate this on generation 1 before the full run. Too few steps and nothing
+  # drifts; too many and you collapse in one step with no dynamics to look at.
+  #
+  # 500 is a deliberately cautious default. Measured on real Gemma 3 output, the
+  # replace arm's pool is roughly 1,400-2,500 packed blocks, so 500 steps is about
+  # 3-6 epochs over it and 1,000 steps is 6-12. Above ~4 epochs the arm memorises
+  # its pool instead of drifting. Training prints a warning when that happens.
+  steps: 500
+  seq_len: 512
+  batch_size: 8
+  grad_accum: 2
+  lr: 2.0e-5
+  warmup_steps: 50
+  weight_decay: 0.01
+  grad_clip: 1.0
+  dtype: bfloat16
+  seed: 0
+
+metrics:
+  token_budget: 200000   # fixed budget; TTR is length-sensitive
+  self_bleu_samples: 400
+  self_bleu_refs: 20
+  ppl_max_texts: 1000
+  embed_samples: 1000
+  embed_model: sentence-transformers/all-MiniLM-L6-v2
+  projection: pca        # set to umap if umap-learn is installed
+  zipf_rank_lo: 10
+  zipf_rank_hi: 10000
